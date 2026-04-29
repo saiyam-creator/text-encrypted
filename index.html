@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CipherLock — Text Encryption</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b10;
+    --bg2: #0d1117;
+    --bg3: #111620;
+    --surface: #141a24;
+    --surface2: #1a2130;
+    --border: rgba(0,255,180,0.10);
+    --border-hover: rgba(0,255,180,0.25);
+    --accent: #00ffb4;
+    --accent2: #00c8ff;
+    --accent-dim: rgba(0,255,180,0.12);
+    --accent2-dim: rgba(0,200,255,0.12);
+    --text: #e8f0f8;
+    --text-muted: #5a7080;
+    --text-mid: #8ea8b8;
+    --danger: #ff4f6a;
+    --danger-dim: rgba(255,79,106,0.12);
+    --success: #00ffb4;
+    --mono: 'Space Mono', monospace;
+    --display: 'Syne', sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--display);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* ── Background grid + glow ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,180,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,180,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 700px; height: 500px;
+    background: radial-gradient(ellipse at center, rgba(0,255,180,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Layout ── */
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    margin-bottom: 56px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px; height: 56px;
+    border-radius: 16px;
+    border: 1px solid var(--border-hover);
+    background: var(--accent-dim);
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .logo-mark svg { width: 28px; height: 28px; stroke: var(--accent); }
+
+  .logo-mark::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    opacity: 0.15;
+    z-index: -1;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  h1 span {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    margin-top: 10px;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-weight: 400;
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    padding: 5px;
+    margin-bottom: 32px;
+    animation: fadeDown 0.6s 0.1s ease both;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 12px 20px;
+    font-family: var(--display);
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.25s ease;
+  }
+
+  .tab:hover { color: var(--text-mid); }
+
+  .tab.active {
+    background: var(--surface2);
+    border-color: var(--border-hover);
+    color: var(--accent);
+    box-shadow: 0 0 20px rgba(0,255,180,0.08), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+
+  .tab-icon { font-size: 1rem; }
+
+  /* ── Panel ── */
+  .panel { animation: fadeUp 0.4s ease both; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,255,180,0.3), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .card:hover { border-color: var(--border-hover); }
+  .card:hover::before { opacity: 1; }
+
+  .card-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Textarea ── */
+  .field-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  textarea {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--display);
+    font-size: 0.95rem;
+    line-height: 1.7;
+    padding: 14px 16px;
+    resize: vertical;
+    min-height: 130px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  textarea::placeholder { color: var(--text-muted); font-size: 0.9rem; }
+  textarea:focus {
+    border-color: rgba(0,255,180,0.3);
+    box-shadow: 0 0 0 3px rgba(0,255,180,0.06);
+  }
+
+  textarea.key-input {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    min-height: 80px;
+    letter-spacing: 0.02em;
+    color: var(--accent2);
+  }
+
+  /* ── Buttons ── */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    font-family: var(--display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(0,255,180,0.15), rgba(0,200,255,0.15));
+    border-color: rgba(0,255,180,0.4);
+    color: var(--accent);
+    box-shadow: 0 0 24px rgba(0,255,180,0.08);
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(135deg, rgba(0,255,180,0.25), rgba(0,200,255,0.25));
+    border-color: var(--accent);
+    box-shadow: 0 0 32px rgba(0,255,180,0.18);
+    transform: translateY(-1px);
+  }
+
+  .btn-primary:active { transform: scale(0.98) translateY(0); }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-muted);
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--border-hover);
+    color: var(--text-mid);
+    background: var(--surface2);
+  }
+
+  /* ── Output section ── */
+  .output-section {
+    margin-top: 24px;
+    animation: fadeUp 0.35s ease both;
+  }
+
+  .output-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  .output-text {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.7;
+    word-break: break-all;
+    color: var(--text-mid);
+    max-height: 140px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .output-key {
+    color: var(--accent2);
+    letter-spacing: 0.04em;
+  }
+
+  .output-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .output-badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 99px;
+    border: 1px solid;
+  }
+
+  .badge-encrypted {
+    color: var(--accent2);
+    border-color: rgba(0,200,255,0.3);
+    background: var(--accent2-dim);
+  }
+
+  .badge-key {
+    color: var(--accent);
+    border-color: rgba(0,255,180,0.3);
+    background: var(--accent-dim);
+  }
+
+  .badge-success {
+    color: var(--accent);
+    border-color: rgba(0,255,180,0.3);
+    background: var(--accent-dim);
+  }
+
+  .badge-error {
+    color: var(--danger);
+    border-color: rgba(255,79,106,0.3);
+    background: var(--danger-dim);
+  }
+
+  .copy-btn {
+    font-family: var(--display);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-muted);
+    padding: 5px 12px;
+    transition: all 0.18s;
+    flex-shrink: 0;
+  }
+
+  .copy-btn:hover {
+    border-color: var(--border-hover);
+    color: var(--accent);
+  }
+
+  .copy-btn.copied { color: var(--accent); border-color: rgba(0,255,180,0.3); }
+
+  /* ── Warning strip ── */
+  .warn-strip {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: rgba(255,200,0,0.05);
+    border: 1px solid rgba(255,200,0,0.15);
+    font-size: 0.78rem;
+    color: rgba(255,200,0,0.7);
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .warn-strip .icon { flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Divider ── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 24px 0;
+  }
+
+  /* ── Footer note ── */
+  .security-info {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 40px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .sec-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .sec-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+  /* ── Keyframes ── */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 520px) {
+    h1 { font-size: 1.8rem; }
+    .wrapper { padding: 32px 16px 60px; }
+    .card { padding: 20px; }
+    .tab { font-size: 0.75rem; padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <header>
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <h1>Cipher<span>Lock</span></h1>
+    <p class="subtitle">AES-256 Military Grade Encryption</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-enc" onclick="switchTab('enc')">
+      <span class="tab-icon">🔒</span> Encrypt
+    </button>
+    <button class="tab" id="tab-dec" onclick="switchTab('dec')">
+      <span class="tab-icon">🔓</span> Decrypt
+    </button>
+  </div>
+
+  <!-- ENCRYPT PANEL -->
+  <div class="panel" id="enc-panel">
+    <div class="card">
+      <div class="card-label">Plain Text Input</div>
+      <label class="field-label">Apna text likhein</label>
+      <textarea id="enc-input" placeholder="Yahan apna secret message likhein jo aap encrypt karna chahte hain..."></textarea>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="doEncrypt()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Encrypt Karo
+        </button>
+        <button class="btn btn-ghost" onclick="clearEnc()">Clear</button>
+      </div>
+    </div>
+
+    <div class="card" id="enc-result" style="display:none;">
+      <div class="card-label">Encrypted Output</div>
+
+      <div class="output-block">
+        <div class="output-header">
+          <span class="badge-encrypted output-badge">Encrypted Text</span>
+          <button class="copy-btn" id="copy-enc-text" onclick="copyField('enc-text-out', 'copy-enc-text')">Copy</button>
+        </div>
+        <div class="output-text" id="enc-text-out"></div>
+      </div>
+
+      <div class="output-block" style="border-color: rgba(0,255,180,0.12);">
+        <div class="output-header">
+          <span class="badge-key output-badge">🗝 Secret Key</span>
+          <button class="copy-btn" id="copy-enc-key" onclick="copyField('enc-key-out', 'copy-enc-key')">Copy Key</button>
+        </div>
+        <div class="output-text output-key" id="enc-key-out"></div>
+      </div>
+
+      <div class="warn-strip">
+        <span class="icon">⚠</span>
+        <span>Yeh Secret Key sirf ek baar dikhti hai. Ise abhi copy karke safe jagah save karein. Key kho jane par text <strong>kabhi recover nahi hoga</strong>.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DECRYPT PANEL -->
+  <div class="panel" id="dec-panel" style="display:none;">
+    <div class="card">
+      <div class="card-label">Decrypt Input</div>
+
+      <label class="field-label">Encrypted Text</label>
+      <textarea id="dec-input" placeholder="Encrypted text yahan paste karein..."></textarea>
+
+      <div style="margin-top: 18px;">
+        <label class="field-label">Secret Key</label>
+        <textarea class="key-input" id="dec-key" placeholder="Apni secret key yahan paste karein..."></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="doDecrypt()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 11V7a6 6 0 0 0-11.45-2M7 11V7"/><rect x="3" y="11" width="18" height="11" rx="2"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg>
+          Decrypt Karo
+        </button>
+        <button class="btn btn-ghost" onclick="clearDec()">Clear</button>
+      </div>
+    </div>
+
+    <div class="card" id="dec-result" style="display:none;">
+      <div class="card-label">Result</div>
+      <div class="output-block">
+        <div class="output-header">
+          <span class="output-badge" id="dec-badge">Decrypted</span>
+          <button class="copy-btn" id="copy-dec" onclick="copyField('dec-text-out', 'copy-dec')">Copy</button>
+        </div>
+        <div class="output-text" id="dec-text-out" style="font-family: var(--display-font, 'Syne', sans-serif); font-size: 0.9rem;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Security Footer -->
+  <div class="security-info">
+    <div class="sec-badge"><div class="sec-dot"></div> AES-256-GCM</div>
+    <div class="sec-badge"><div class="sec-dot"></div> Browser-Only</div>
+    <div class="sec-badge"><div class="sec-dot"></div> Zero Data Storage</div>
+    <div class="sec-badge"><div class="sec-dot"></div> HKDF Key Derivation</div>
+  </div>
+
+</div>
+
+<script>
+  function switchTab(t) {
+    ['enc','dec'].forEach(id => {
+      document.getElementById('tab-'+id).classList.toggle('active', id===t);
+      document.getElementById(id+'-panel').style.display = id===t ? '' : 'none';
+    });
+  }
+
+  function randomBytes(n) {
+    const a = new Uint8Array(n);
+    crypto.getRandomValues(a);
+    return a;
+  }
+
+  function toB64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+  function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+
+  async function deriveKey(raw) {
+    const mat = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name:'HKDF', hash:'SHA-256', salt: new Uint8Array(16), info: new Uint8Array(0) },
+      mat, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+    );
+  }
+
+  async function doEncrypt() {
+    const text = document.getElementById('enc-input').value.trim();
+    if (!text) {
+      document.getElementById('enc-input').style.borderColor = 'rgba(255,79,106,0.5)';
+      setTimeout(() => document.getElementById('enc-input').style.borderColor = '', 1200);
+      return;
+    }
+    const raw = randomBytes(32);
+    const iv  = randomBytes(12);
+    const key = await deriveKey(raw);
+    const ct  = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, new TextEncoder().encode(text));
+    const payload = new Uint8Array(iv.length + ct.byteLength);
+    payload.set(iv, 0);
+    payload.set(new Uint8Array(ct), iv.length);
+    document.getElementById('enc-text-out').textContent = toB64(payload);
+    document.getElementById('enc-key-out').textContent  = toB64(raw);
+    const result = document.getElementById('enc-result');
+    result.style.display = '';
+    result.style.animation = 'fadeUp 0.35s ease both';
+  }
+
+  async function doDecrypt() {
+    const ct     = document.getElementById('dec-input').value.trim();
+    const keyStr = document.getElementById('dec-key').value.trim();
+    const result = document.getElementById('dec-result');
+    const badge  = document.getElementById('dec-badge');
+    const out    = document.getElementById('dec-text-out');
+    result.style.display = '';
+    result.style.animation = 'fadeUp 0.35s ease both';
+    try {
+      const payload = fromB64(ct);
+      const raw     = fromB64(keyStr);
+      const iv      = payload.slice(0, 12);
+      const data    = payload.slice(12);
+      const key     = await deriveKey(raw);
+      const dec     = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, data);
+      out.textContent = new TextDecoder().decode(dec);
+      badge.textContent = '✓ Decrypted Successfully';
+      badge.className = 'output-badge badge-success';
+      out.style.color = '';
+    } catch(e) {
+      out.textContent = 'Galat key ya invalid encrypted text — decrypt karna sambhav nahi hua.';
+      badge.textContent = '✕ Decryption Failed';
+      badge.className = 'output-badge badge-error';
+      out.style.color = 'var(--danger)';
+    }
+  }
+
+  async function copyField(id, btnId) {
+    const text = document.getElementById(id).textContent;
+    await navigator.clipboard.writeText(text);
+    const btn = document.getElementById(btnId);
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1600);
+  }
+
+  function clearEnc() {
+    document.getElementById('enc-input').value = '';
+    document.getElementById('enc-result').style.display = 'none';
+  }
+
+  function clearDec() {
+    document.getElementById('dec-input').value = '';
+    document.getElementById('dec-key').value = '';
+    document.getElementById('dec-result').style.display = 'none';
+  }
+</script>
+</body>
+</html>
